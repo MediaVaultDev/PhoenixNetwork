@@ -227,7 +227,7 @@ export function renderWelcomeHTML(state) {
       <img class="phoenix-mark" src="assets/logo-clean.png?v=30" alt="Phoenix" style="width:36px;height:36px;object-fit:contain;flex-shrink:0"/>
       <div>
         <div style="font-size:19px;font-weight:700;letter-spacing:-.2px;line-height:1.2">Phoenix Network</div>
-        <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">${isRu ? "Децентрализованная сеть без серверов регистрации" : "Serverless decentralized network"}</div>
+        <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">${isRu ? "Если мне нечего скрывать — это не значит, что мои личные данные можно монетизировать." : "Nothing to hide doesn't make my data yours to monetize."}</div>
       </div>
     </div>
     <div style="display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:16px">
