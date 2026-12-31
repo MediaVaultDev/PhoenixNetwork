@@ -1,4 +1,4 @@
-const CACHE_NAME = "phoenix-v0.5.134";
+const CACHE_NAME = "phoenix-v0.5.135";
 const PRECACHE = ["./", "./index.html", "./manifest.json", "./src/styles/theme.css?v=481", "./assets/icon-192.png", "./assets/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

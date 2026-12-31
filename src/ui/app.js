@@ -1,5 +1,5 @@
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.134";
+const PHX_APP_VERSION = "0.5.135";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -516,25 +516,7 @@ function renderCenter(id, filtered, t) {
         if (x.threadRole === 'end') { if (hasRep) curGrp.forEach(g => repGroups.add(g.id)); curGrp = []; hasRep = false; }
       }
     }
-    const myTagNorm = String(id.tag || "").trim().toUpperCase();
-    const rpOrigIds = new Set(state.posts.filter(x => x.repostOf).map(x => x.repostOf));
-    const pinnedGroupIds = new Set();
-    let tGrp = [], tPinned = false;
-    for (const x of state.posts) {
-      if (x.threadRole) {
-        tGrp.push(x);
-        if (x.pinned) tPinned = true;
-        if (x.threadRole === "end") {
-          if (tPinned) tGrp.forEach(g => pinnedGroupIds.add(g.id));
-          tGrp = []; tPinned = false;
-        }
-      } else {
-        if (x.pinned) pinnedGroupIds.add(x.id);
-        tGrp = []; tPinned = false;
-      }
-    }
-    if (tPinned) tGrp.forEach(g => pinnedGroupIds.add(g.id));
-    const mine = state.posts.filter(p => { const pTag = String(p.tag || "").trim().toUpperCase(); const isMyRp = Boolean(p.repostOf || String(p.id || "").startsWith("rp_") || String(p.repostedBy || "").toUpperCase().includes(myTagNorm)); if (!isMe) return (pTag === myTagNorm && !p.repostOf) || String(p.repostedBy || "").toUpperCase().includes(myTagNorm); if (isMyRp) return true; if (rpOrigIds.has(p.id)) return false; return pTag === myTagNorm || repGroups.has(p.id); }).sort((a, b) => ((b.pinned || pinnedGroupIds.has(b.id)) ? 1 : 0) - ((a.pinned || pinnedGroupIds.has(a.id)) ? 1 : 0));
+    const myTagNorm = String(id.tag || "").trim().toUpperCase(); const rpOrigIds = new Set(state.posts.filter(x => x.repostOf).map(x => x.repostOf)); const mine = state.posts.filter(p => { const pTag = String(p.tag || "").trim().toUpperCase(); const isMyRp = Boolean(p.repostOf || String(p.id || "").startsWith("rp_") || String(p.repostedBy || "").toUpperCase().includes(myTagNorm)); if (!isMe) return (pTag === myTagNorm && !p.repostOf) || String(p.repostedBy || "").toUpperCase().includes(myTagNorm); if (isMyRp) return true; if (rpOrigIds.has(p.id)) return false; return pTag === myTagNorm || repGroups.has(p.id); }).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     const targetCov = isMe ? (state.coverData || '') : (state.peerProfiles?.[String(id.tag || '').trim().toUpperCase()]?.coverData || '');
     const covSt = targetCov ? `style="background-image:url('${targetCov}')"` : '';
     if (!isMe && id.tag && window.__phxRelayBridge?.requestMissingAvatars) window.__phxRelayBridge.requestMissingAvatars(Array.of(id.tag)); if (!isMe && id.tag && window.__phxRelayBridge?.requestPeerPosts) window.__phxRelayBridge.requestPeerPosts(id.tag);
