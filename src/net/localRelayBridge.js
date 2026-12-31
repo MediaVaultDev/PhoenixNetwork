@@ -780,7 +780,7 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
     if (!el || state.netSync === false) return;
     const on = Boolean(ws && ws.readyState === WebSocket.OPEN);
     el.style.color = on ? "#22C55E" : "var(--amber)";
-    el.textContent = on ? "● Tor / P2P" : "● Sync...";
+    el.textContent = on ? "● WSS / P2P" : "● Sync...";
   };
   let lastSubJson = "";
   const syncSub = (force = false) => {

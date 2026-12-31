@@ -1,10 +1,10 @@
 {
   "app": "phoenix-network",
-  "version": "0.5.138",
+  "version": "0.5.139",
   "file": "phoenix-standalone.html",
-  "sizeBytes": 119705,
-  "sha256": "cf11f539ef4bcd7a197bf5fb8dce6e377be55912a5d08337e3ec4e24a710d837",
-  "builtAt": "2026-12-31T20:17:08.986Z",
+  "sizeBytes": 120514,
+  "sha256": "e3fc56c67f78c7f0f4c6945a7a2d846d73b12ca01112c8bcc25d9d10f49af169",
+  "builtAt": "2026-12-31T21:01:07.433Z",
   "pubKeyJwk": {
     "key_ops": [
       "verify"
@@ -15,5 +15,5 @@
     "y": "EdEUmGaCdA_-K7-1Y1Ck-MVRJ2CWIHqLCa7F9YUYgaY",
     "crv": "P-256"
   },
-  "sigB64": "IVnG3RQUUUXZpEzVEKIABU9SsGZI6+uxuP2T/4hF9k7oVrea3rsUzElw6fcHfU1EgONx7GWyH23cp0hcsT/v6w=="
+  "sigB64": "q5q+zmzQIEMrmt2xMlHOyFiEAlgfUwiPNqERDqE2XnawrIruGQtu0syDCEzCQCUso3keG8fjWUyzS7LNGBQnSQ=="
 }

@@ -1,5 +1,6 @@
+import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js";
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.138";
+const PHX_APP_VERSION = "0.5.139";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -750,7 +751,7 @@ function renderApp() {
       if (pp?.priv?.hideInFollowers && lvl !== 1) return false;
       if ((pp?.priv?.hideBelowTrust2 || pp?.priv?.hideGlobal) && lvl !== 1 && lvl !== 2) return false;
     }
-    return !q || (p.text || '').toLowerCase().includes(q) || (p.author || '').toLowerCase().includes(q) || (p.tag || '').toLowerCase().includes(q) || (p.articleTitle || '').toLowerCase().includes(q);
+    if (!q) return true; const sc = getSearchScopes(state); if (sc.includes('all')) return (p.text || '').toLowerCase().includes(q) || (p.author || '').toLowerCase().includes(q) || (p.tag || '').toLowerCase().includes(q) || (p.articleTitle || '').toLowerCase().includes(q); return (sc.includes('tag') && (p.tag || '').toLowerCase().includes(q)) || (sc.includes('name') && (p.author || '').toLowerCase().includes(q)) || (sc.includes('posts') && ((p.text || '').toLowerCase().includes(q) || (p.articleTitle || '').toLowerCase().includes(q)));
   });
   const getOrderTs = (x) => Number(x.repostTs || resolveItemTs(x) || 0);
   if (state.feedTab === 'following') {
@@ -789,23 +790,53 @@ function renderApp() {
   const dotN = state.notifsMuted ? 0 : state.notifs.filter(x => x.unread && !x.seen).length, dotM = state.msgs.filter(x => x.unread).length + Object.values(state.incomingP2pOffers || {}).filter(o => o && (Date.now() - Number(o.ts || 0) < 100000)).length;
   document.getElementById('app').innerHTML = `<header class="topbar"><div class="topbar-inner">
       <button class="brand-btn" id="homeBtn"><img class="phoenix-mark" src="assets/logo-clean.png?v=30" alt="Phoenix"/></button>
-      <div class="search-box" style="display:flex;align-items:center;gap:6px">${ICONS.search}<input class="search-input" id="searchInput" placeholder="${t.search}" value="${escHtml(rawQ)}" style="flex:1"/><button type="button" id="searchGoBtn" class="status-edit-link" style="background:none;border:none;padding:2px 6px;font-size:12px;font-weight:600;color:var(--amber);cursor:pointer;white-space:nowrap">${state.lang === "ru" ? "Найти" : "Search"}</button></div><div class="top-right"></div>
+      <div class="search-wrap" id="searchWrap"><div class="search-box" style="display:flex;align-items:center;gap:6px">${ICONS.search}<input class="search-input" id="searchInput" autocomplete="off" placeholder="${escHtml(getSearchPlaceholder(state, t.search))}" value="${escHtml(rawQ)}" style="flex:1"/>${rawQ ? '<button type="button" id="searchClearInput" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:12px;padding:0 4px">✕</button>' : ''}<button type="button" id="searchGoBtn" class="status-edit-link" style="background:none;border:none;padding:2px 6px;font-size:12px;font-weight:600;color:var(--amber);cursor:pointer;white-space:nowrap">${state.lang === "ru" ? "Найти" : "Search"}</button></div></div><div class="top-right"></div>
     </div></header>
     <main class="shell">
       <nav class="side-menu">${[['profile',t.nav.profile,0],['notifications',t.nav.notifications,dotN],['messages',t.nav.messages,dotM],['bookmarks',t.nav.bookmarks,0],['media',t.nav.media,0],['settings',t.nav.settings,0],['faq',t.nav.faq,0]].map(([v,l,d])=>`<button class="side-item ${state.view===v?'active':''}" data-nav="${v}"><span>${l}</span>${d?'<span class="nav-count">'+(d>9?'9+':d)+'</span>':''}</button>`).join('')}<div class="phx-ver-mark" style="font-size:10px;line-height:1.2;color:var(--text-3);opacity:0.58;letter-spacing:0.35px;padding:6px 12px 2px;user-select:none;pointer-events:none">v${PHX_APP_VERSION}</div></nav>
-      <section>${renderCenter(id, filtered, t)}</section>
+      <section>${state.view === "home" ? renderSearchMultiBar(state, rawQ) : ""}${(state.view === "home" && q) ? renderSearchPeopleCard(state, rawQ) : ""}${renderCenter(id, filtered, t)}</section>
       <aside class="right-col">
-        <div class="card" style="padding:12px 14px">
+        <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px">
             <span style="color:var(--text-2);font-weight:500">${state.lang === 'ru' ? 'Ретранслятор' : 'Relay'}</span>
             ${(() => {
               const online = window.__phxRelayBridge?.isConnected?.();
-              if (state.netSync === false) return `<span style="color:var(--text-3);font-weight:600">● OFF</span>`;
+              const isTor = typeof location !== 'undefined' && String(location.hostname || '').endsWith('.onion');
+              const proto = isTor ? 'Tor / P2P' : 'WSS / P2P';
+              if (state.netSync === false) return '<span style="color:var(--text-3);font-weight:600">● OFF</span>';
               return online
-                ? `<span id="phxRelayBadge" style="color:#22C55E;font-weight:600">● Tor / P2P</span>`
-                : `<span id="phxRelayBadge" style="color:var(--amber);font-weight:600">● Sync...</span>`;
+                ? '<span id="phxRelayBadge" style="color:#22C55E;font-weight:600">● ' + proto + '</span>'
+                : '<span id="phxRelayBadge" style="color:var(--amber);font-weight:600">● Sync...</span>';
             })()}
           </div>
+          ${(() => {
+            const isRu = state.lang === 'ru';
+            const on = Boolean(state.nostrBridgeEnabled) && state.netSync !== false;
+            const tr = (Array.isArray(state.nostrActiveTriple) && state.nostrActiveTriple.length) ? state.nostrActiveTriple.slice(0, 3) : [];
+            const sm = state.nostrStatus || {};
+            const rtt = state.nostrRtt || {};
+            const ps = state.nostrPoolSize || 21;
+            const openCnt = on ? tr.filter(u => sm[u] === 'open').length : 0;
+            const shortHost = (u) => String(u || '').replace(/^wss?:\/\//i, '').replace(/^relay\./i, '').replace(/\/.*$/, '');
+            const listHtml = (on && tr.length)
+              ? '<div style="display:flex;flex-direction:column;gap:4px;margin-top:2px">' + tr.map(u => {
+                  const st = sm[u] || 'idle';
+                  const dotCol = st === 'open' ? '#22C55E' : 'var(--amber)';
+                  const msTxt = (st === 'open' && rtt[u]) ? (rtt[u] + 'ms') : (st === 'open' ? 'open' : '…');
+                  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-family:monospace">' +
+                    '<span style="display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-2)"><span style="color:' + dotCol + ';font-size:8px;flex-shrink:0">●</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(shortHost(u)) + '</span></span>' +
+                    '<span style="color:' + dotCol + ';font-size:10.5px;flex-shrink:0">' + escHtml(msTxt) + '</span>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '';
+            return '<div style="display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--line);padding-top:7px">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px">' +
+                '<span style="color:var(--text-3)">' + (isRu ? 'Активные релеи' : 'Active relays') + '</span>' +
+                '<span style="color:var(--text-2);font-weight:600;font-variant-numeric:tabular-nums">' + openCnt + ' / ' + ps + '</span>' +
+              '</div>' +
+              listHtml +
+            '</div>';
+          })()}
         </div>
       </aside>
     </main><div class="modal-bg" id="rewModal"><div class="modal"></div></div>`;
@@ -872,15 +903,34 @@ function renderApp() {
     state.view = 'home';
     renderApp();
   };
-  const sGo = document.getElementById('searchGoBtn');
-  if (sGo) sGo.onclick = runSearchSubmit;
+  const focusS = () => setTimeout(() => document.getElementById('searchInput')?.focus(), 0);
+  const execFeedSearch = () => { state.searchBarOpen = false; state.view = 'home'; renderApp(); };
+  const sGo = document.getElementById('searchGoBtn'); if (sGo) sGo.onclick = execFeedSearch;
+  const sClr = document.getElementById('searchClearInput'); if (sClr) sClr.onclick = () => { const el = document.getElementById('searchInput'); if (el) el.value = ''; state.searchNotFound = ''; renderApp(); focusS(); };
+  const sReset = document.getElementById('searchHideBar'); if (sReset) sReset.onclick = () => { const el = document.getElementById('searchInput'); if (el) el.value = ''; state.searchScopes = ['all']; state.searchBarOpen = false; state.searchNotFound = ''; renderApp(); };
+  document.querySelectorAll('[data-search-toggle]').forEach(el => el.onclick = () => {
+    const k = el.dataset.searchToggle;
+    let cur = getSearchScopes(state).slice();
+    if (k === 'all') { cur = ['all']; }
+    else {
+      cur = cur.filter(x => x !== 'all');
+      const ix = cur.indexOf(k);
+      if (ix >= 0) cur.splice(ix, 1); else cur.push(k);
+      if (!cur.length) cur = ['all'];
+    }
+    state.searchScopes = cur;
+    state.searchBarOpen = true;
+    renderApp();
+    focusS();
+  });
+  document.querySelectorAll('[data-search-pick-user]').forEach(el => el.onclick = () => { const tg = el.dataset.searchPickUser; const b = document.getElementById('searchInput'); if (b) b.value = ''; state.searchBarOpen = false; state.searchNotFound = ''; state.prevView = state.view; state.viewUserTag = (tg === String(state.identity?.tag || '').toUpperCase()) ? null : tg; state.profileTab = 'posts'; state.view = 'profile'; renderApp(); });
+  document.querySelectorAll('[data-search-net-tag]').forEach(el => el.onclick = () => { const norm = el.dataset.searchNetTag; if (window.__phxRelayBridge?.sendPacket && state.identity?.tag) window.__phxRelayBridge.sendPacket({ id: 'kreq_' + norm + '_' + Date.now(), type: 'key_req', fromTag: state.identity.tag, toTag: norm }); state.searchNotFound = norm; renderApp(); });
   const sIn = document.getElementById('searchInput');
   if (sIn) {
     if (wasSearch) { sIn.focus(); sIn.setSelectionRange(rawQ.length, rawQ.length); }
+    sIn.onfocus = () => { if (!state.searchBarOpen) { state.searchBarOpen = true; renderApp(); focusS(); } };
     sIn.oninput = () => { state.searchNotFound = ''; if (state.view !== 'home') state.view = 'home'; renderApp(); };
-    sIn.onkeydown = (e) => {
-      if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); runSearchSubmit(); }
-    };
+    sIn.onkeydown = (e) => { if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); execFeedSearch(); } if (e.key === 'Escape') { state.searchBarOpen = false; sIn.blur(); renderApp(); } }; if (!window.__phxSOutside) { window.__phxSOutside = true; document.addEventListener('click', (ev) => { if (state.searchBarOpen && !ev.target.closest('#searchWrap')) { state.searchBarOpen = false; renderApp(); } }); }
   }
   document.querySelectorAll('[data-tag]').forEach(el => el.onclick = () => { const box = document.getElementById('searchInput'); box.value = el.dataset.tag; renderApp(); });
   const pickImg = (elId, key) => { const el = document.getElementById(elId); if (el) el.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; const sendProf = () => { if ((key === 'avatarData' || key === 'coverData') && window.__phxRelayBridge && state.identity?.tag) { window.__phxRelayBridge.sendPacket({ id: 'prof_' + Date.now(), type: 'profile', tag: state.identity.tag, nickname: state.identity.nickname || '', avatarData: state.avatarData || '', coverData: state.coverData || '', priv: state.priv || {} }); } }; if (f.type === 'image/gif') { if (f.size > 700 * 1024) { alert(state.lang === 'ru' ? 'Макс. размер GIF — 700 КБ' : 'Max GIF size is 700 KB'); return; } const gUrl = await stripGifMetaDataUrl(f); if (gUrl) { state[key] = gUrl; sendProf(); renderApp(); return; } } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const maxSide = key === 'avatarData' ? 256 : (key === 'coverData' ? 1100 : (key === 'draftMedia' ? 1280 : 1400)); const scale = Math.min(1, maxSide / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); state[key] = c.toDataURL('image/jpeg', key === 'avatarData' ? 0.80 : (key === 'coverData' ? 0.76 : 0.82)); sendProf(); renderApp(); }; img.src = r.result; }; r.readAsDataURL(f); }; inp.click(); }; };
