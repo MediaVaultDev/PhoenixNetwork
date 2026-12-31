@@ -1,4 +1,6 @@
-export const RELEASE_PUB_JWKS = [];
+export const RELEASE_PUB_JWKS = [
+  {"key_ops":["verify"],"ext":true,"kty":"EC","x":"jFawlY_hhtyyai1t3784iGZ8Uy6t--LMQq0T9dFSgnA","y":"EdEUmGaCdA_-K7-1Y1Ck-MVRJ2CWIHqLCa7F9YUYgaY","crv":"P-256"}
+];
 
 function canonicalManifestBytes(m) {
   const txt = JSON.stringify({

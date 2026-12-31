@@ -118,7 +118,21 @@ const manifest = {
   pubKeyJwk: null,
   sigB64: null
 };
-fs.writeFileSync(path.join("dist", "release-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+(async () => {
+  const privFile = require("path").join(require("os").homedir(), ".phoenix-keys", "release-priv.jwk");
+  const pubFile = require("path").join(require("os").homedir(), ".phoenix-keys", "release-pub.jwk");
+  if (fs.existsSync(privFile) && fs.existsSync(pubFile)) {
+    const privJwk = JSON.parse(fs.readFileSync(privFile, "utf8"));
+    const pubJwk = JSON.parse(fs.readFileSync(pubFile, "utf8"));
+    const key = await crypto.webcrypto.subtle.importKey("jwk", privJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const payload = new TextEncoder().encode(JSON.stringify({ app: manifest.app, version: manifest.version, file: manifest.file, sizeBytes: manifest.sizeBytes, sha256: manifest.sha256, builtAt: manifest.builtAt }));
+    const sig = await crypto.webcrypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, payload);
+    manifest.pubKeyJwk = pubJwk;
+    manifest.sigB64 = Buffer.from(sig).toString("base64");
+  }
+  fs.writeFileSync(path.join("dist", "release-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  console.log("SIGNED_MANIFEST:", Boolean(manifest.sigB64));
+})();
 
 if (buf.length >= 1024 * 1024) {
   console.error(`WARN: Size ${kb} KB exceeds 1 MB limit`);
