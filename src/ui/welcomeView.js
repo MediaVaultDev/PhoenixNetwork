@@ -171,7 +171,7 @@ export function renderWelcomeHTML(state) {
           <div style="font-size:11px;color:#56A8F5;font-weight:600;margin-bottom:4px">${isRu ? "Архитектура безопасности клиента:" : "Client Security Architecture:"}</div>
           <div style="font-size:12.5px;color:var(--text-2);line-height:1.5">• Web Crypto ECDSA P-256 (RAM-only private keys)<br>• AES-256-GCM session PIN + Mirage Monero subaddress burn<br>• 3-of-13 cryptographic relay rotation + E2EE / WebRTC P2P</div>
         </div>
-        <div style="font-size:12px;color:var(--text-3)">${isRu ? "Лицензия <b>AGPL-3.0</b>. Исходный код и подписанные релизы: <a href="https://github.com/MediaVaultDev/PhoenixNetwork" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline">https://github.com</a>." : "Licensed under <b>AGPL-3.0</b>. Source code &amp; signed releases: <a href="https://github.com/MediaVaultDev/PhoenixNetwork" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline">https://github.com</a>."}</div>
+        <div style="font-size:12px;color:var(--text-3)">${isRu ? "Лицензия <b>AGPL-3.0</b>. Исходный код и подписанные релизы: <a href='https://github.com/MediaVaultDev/PhoenixNetwork' target='_blank' rel='noopener noreferrer' style='color:var(--accent);text-decoration:underline'>github.com/MediaVaultDev/PhoenixNetwork</a>." : "Licensed under <b>AGPL-3.0</b>. Source code &amp; signed releases: <a href='https://github.com/MediaVaultDev/PhoenixNetwork' target='_blank' rel='noopener noreferrer' style='color:var(--accent);text-decoration:underline'>github.com/MediaVaultDev/PhoenixNetwork</a>."}</div>
       </div>
     </div>`;
   }
