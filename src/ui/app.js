@@ -1,6 +1,6 @@
 import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js";
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.140";
+const PHX_APP_VERSION = "0.5.141";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -733,7 +733,7 @@ function renderApp() {
   t.widgets = t.widgets || (state.lang === 'ru' ? { node: 'Узел связи', peers: 'Пиры', relay: 'Ретранслятор', pow: 'Сложность PoW', status: 'Статус', online: 'В сети', topics: 'Темы' } : { node: 'Relay Node', peers: 'Peers', relay: 'Relay', pow: 'PoW Difficulty', status: 'Status', online: 'Online', topics: 'Topics' });
   saveLocalState(state);
   const id = state.identity || { nickname: 'Alex_Freedom', tag: '#8F2A', seed: '' };
-  const sEl = document.getElementById('searchInput'), wasSearch = document.activeElement === sEl, rawQ = String(sEl?.value || ''), q = rawQ.trim().toLowerCase();
+  const sEl = document.getElementById('searchInput'), wasSearch = document.activeElement === sEl, rawQ = String(state.searchText !== undefined ? state.searchText : (sEl?.value || '')), q = rawQ.trim().toLowerCase();
   const normTag = (v) => String(v || '').trim().toUpperCase(), fTags = new Set((state.followingList || []).map(x => normTag(typeof x === 'string' ? x : x.tag)));
   const nowTs = Date.now();
   if (state.mutedBook) { for (const [k, v] of Object.entries(state.mutedBook)) { if (v && v.expiresAt && nowTs >= v.expiresAt) { delete state.mutedBook[k]; if (Array.isArray(state.mutedTags)) state.mutedTags = state.mutedTags.filter(x => x !== k); } } }
@@ -906,8 +906,8 @@ function renderApp() {
   const focusS = () => setTimeout(() => document.getElementById('searchInput')?.focus(), 0);
   const execFeedSearch = () => { state.searchBarOpen = false; state.view = 'home'; renderApp(); };
   const sGo = document.getElementById('searchGoBtn'); if (sGo) sGo.onclick = execFeedSearch;
-  const sClr = document.getElementById('searchClearInput'); if (sClr) sClr.onclick = () => { const el = document.getElementById('searchInput'); if (el) el.value = ''; state.searchNotFound = ''; renderApp(); focusS(); };
-  const sReset = document.getElementById('searchHideBar'); if (sReset) sReset.onclick = () => { const el = document.getElementById('searchInput'); if (el) el.value = ''; state.searchScopes = ['all']; state.searchBarOpen = false; state.searchNotFound = ''; renderApp(); };
+  const sClr = document.getElementById('searchClearInput'); if (sClr) sClr.onclick = () => { state.searchText = ''; state.searchNotFound = ''; renderApp(); focusS(); };
+  const sReset = document.getElementById('searchHideBar'); if (sReset) sReset.onclick = () => { state.searchText = ''; state.searchScopes = ['all']; state.searchBarOpen = false; state.searchNotFound = ''; renderApp(); };
   document.querySelectorAll('[data-search-toggle]').forEach(el => el.onclick = () => {
     const k = el.dataset.searchToggle;
     let cur = getSearchScopes(state).slice();
@@ -923,16 +923,16 @@ function renderApp() {
     renderApp();
     focusS();
   });
-  document.querySelectorAll('[data-search-pick-user]').forEach(el => el.onclick = () => { const tg = el.dataset.searchPickUser; const b = document.getElementById('searchInput'); if (b) b.value = ''; state.searchBarOpen = false; state.searchNotFound = ''; state.prevView = state.view; state.viewUserTag = (tg === String(state.identity?.tag || '').toUpperCase()) ? null : tg; state.profileTab = 'posts'; state.view = 'profile'; renderApp(); });
+  document.querySelectorAll('[data-search-pick-user]').forEach(el => el.onclick = () => { const tg = el.dataset.searchPickUser; state.searchText = ''; state.searchBarOpen = false; state.searchNotFound = ''; state.prevView = state.view; state.viewUserTag = (tg === String(state.identity?.tag || '').toUpperCase()) ? null : tg; state.profileTab = 'posts'; state.view = 'profile'; renderApp(); });
   document.querySelectorAll('[data-search-net-tag]').forEach(el => el.onclick = () => { const norm = el.dataset.searchNetTag; if (window.__phxRelayBridge?.sendPacket && state.identity?.tag) window.__phxRelayBridge.sendPacket({ id: 'kreq_' + norm + '_' + Date.now(), type: 'key_req', fromTag: state.identity.tag, toTag: norm }); state.searchNotFound = norm; renderApp(); });
   const sIn = document.getElementById('searchInput');
   if (sIn) {
     if (wasSearch) { sIn.focus(); sIn.setSelectionRange(rawQ.length, rawQ.length); }
     sIn.onfocus = () => { if (!state.searchBarOpen) { state.searchBarOpen = true; renderApp(); focusS(); } };
-    sIn.oninput = () => { state.searchNotFound = ''; if (state.view !== 'home') state.view = 'home'; renderApp(); };
-    sIn.onkeydown = (e) => { if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); execFeedSearch(); } if (e.key === 'Escape') { state.searchBarOpen = false; sIn.blur(); renderApp(); } }; if (!window.__phxSOutside) { window.__phxSOutside = true; document.addEventListener('click', (ev) => { if (state.searchBarOpen && !ev.target.closest('#searchWrap')) { state.searchBarOpen = false; renderApp(); } }); }
+    sIn.oninput = () => { state.searchText = sIn.value; state.searchNotFound = ''; if (state.view !== 'home') state.view = 'home'; renderApp(); };
+    sIn.onkeydown = (e) => { if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); execFeedSearch(); } if (e.key === 'Escape') { state.searchBarOpen = false; sIn.blur(); renderApp(); } }; if (!window.__phxSOutside) { window.__phxSOutside = true; document.addEventListener('click', (ev) => { if (state.searchBarOpen && !ev.target.closest('#searchWrap') && !ev.target.closest('#searchMultiBar')) { state.searchBarOpen = false; renderApp(); } }); }
   }
-  document.querySelectorAll('[data-tag]').forEach(el => el.onclick = () => { const box = document.getElementById('searchInput'); box.value = el.dataset.tag; renderApp(); });
+  document.querySelectorAll('[data-tag]').forEach(el => el.onclick = () => { state.searchText = el.dataset.tag; state.view = 'home'; renderApp(); });
   const pickImg = (elId, key) => { const el = document.getElementById(elId); if (el) el.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; const sendProf = () => { if ((key === 'avatarData' || key === 'coverData') && window.__phxRelayBridge && state.identity?.tag) { window.__phxRelayBridge.sendPacket({ id: 'prof_' + Date.now(), type: 'profile', tag: state.identity.tag, nickname: state.identity.nickname || '', avatarData: state.avatarData || '', coverData: state.coverData || '', priv: state.priv || {} }); } }; if (f.type === 'image/gif') { if (f.size > 700 * 1024) { alert(state.lang === 'ru' ? 'Макс. размер GIF — 700 КБ' : 'Max GIF size is 700 KB'); return; } const gUrl = await stripGifMetaDataUrl(f); if (gUrl) { state[key] = gUrl; sendProf(); renderApp(); return; } } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const maxSide = key === 'avatarData' ? 256 : (key === 'coverData' ? 1100 : (key === 'draftMedia' ? 1280 : 1400)); const scale = Math.min(1, maxSide / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); state[key] = c.toDataURL('image/jpeg', key === 'avatarData' ? 0.80 : (key === 'coverData' ? 0.76 : 0.82)); sendProf(); renderApp(); }; img.src = r.result; }; r.readAsDataURL(f); }; inp.click(); }; };
   pickImg('covPick', 'coverData'); pickImg('avPick', 'avatarData');
   const pi = document.getElementById('postInput');
