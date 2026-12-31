@@ -23,14 +23,14 @@ export function renderSearchMultiBar(state, rawQ) {
     ['name', isRu ? 'Имя' : 'Name'],
     ['posts', isRu ? 'Посты' : 'Posts']
   ];
-  return `<div class="search-multi-bar" id="searchMultiBar">
-    <span style="font-size:11px;color:var(--text-3);margin-right:2px">${isRu ? 'Искать:' : 'Filter:'}</span>
-    ${items.map(([k, lbl]) => {
+  return '<div class="search-multi-bar" id="searchMultiBar">' +
+    '<span style="font-size:11px;color:var(--text-3);margin-right:2px">' + (isRu ? 'Искать:' : 'Filter:') + '</span>' +
+    items.map(([k, lbl]) => {
       const on = sc.includes(k);
-      return `<button type="button" class="search-chip ${on ? 'active' : ''}" data-search-toggle="${k}">${on ? '✓ ' : ''}${lbl}</button>`;
-    }).join('')}
-    <button type="button" id="searchHideBar" style="margin-left:auto;background:none;border:none;color:var(--text-3);cursor:pointer;font-size:12px;padding:2px 6px" title="${isRu ? 'Свернуть' : 'Close'}">✕</button>
-  </div>`;
+      return '<button type="button" class="search-chip ' + (on ? 'active' : '') + '" data-search-toggle="' + k + '">' + (on ? '\u2713 ' : '') + lbl + '</button>';
+    }).join('') +
+    '<button type="button" id="searchHideBar" style="margin-left:auto;background:none;border:none;color:var(--text-3);cursor:pointer;font-size:12px;padding:2px 6px" title="' + (isRu ? 'Свернуть' : 'Close') + '">\u2715</button>' +
+  '</div>';
 }
 
 export function renderSearchPeopleCard(state, rawQ) {
@@ -61,18 +61,18 @@ export function renderSearchPeopleCard(state, rawQ) {
   const showNetLookup = Boolean(nTag && !uMap.has(nTag) && (sc.includes('all') || sc.includes('tag')));
   if (!users.length && !showNetLookup) return '';
 
-  return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-3);margin-bottom:8px;letter-spacing:.3px">${isRu ? 'Найденные профили' : 'Matching Profiles'}</div>
-    <div style="display:flex;flex-direction:column;gap:6px">
-      ${users.map(u => `<div data-search-pick-user="${esc(u.tag)}" style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);cursor:pointer">
-        <span class="av" style="width:28px;height:28px;font-size:12px;background:${esc(u.bg)}">${esc((u.nick || '?')[0])}</span>
-        <span style="font-weight:600;font-size:13.5px;color:var(--text)">${esc(u.nick)}</span>
-        <span style="font-size:12px;color:var(--text-3)">${esc(u.tag)}</span>
-        <span style="margin-left:auto;font-size:11.5px;color:var(--text-3)">→</span>
-      </div>`).join('')}
-      ${showNetLookup ? `<div data-search-net-tag="${esc(nTag)}" style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;border:1px dashed var(--line);cursor:pointer;font-size:12.5px;color:var(--text-2)">
-        <span>⌕</span><span>${isRu ? 'Запросить профиль ' + esc(nTag) + ' в сети' : 'Query profile ' + esc(nTag) + ' on network'}</span>
-      </div>` : ''}
-    </div>
-  </div>`;
+  return '<div class="card" style="padding:12px 14px;margin-bottom:10px">' +
+    '<div style="font-size:11px;font-weight:600;color:var(--text-3);margin-bottom:8px;letter-spacing:.3px">' + (isRu ? 'Найденные профили' : 'Matching Profiles') + '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:6px">' +
+      users.map(u => '<div data-search-pick-user="' + esc(u.tag) + '" style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);cursor:pointer">' +
+        '<span class="av" style="width:28px;height:28px;font-size:12px;background:' + esc(u.bg) + '">' + esc((u.nick || '?')[0]) + '</span>' +
+        '<span style="font-weight:600;font-size:13.5px;color:var(--text)">' + esc(u.nick) + '</span>' +
+        '<span style="font-size:12px;color:var(--text-3)">' + esc(u.tag) + '</span>' +
+        '<span style="margin-left:auto;font-size:11.5px;color:var(--text-3)">\u2192</span>' +
+      '</div>').join('') +
+      (showNetLookup ? '<div data-search-net-tag="' + esc(nTag) + '" style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;border:1px dashed var(--line);cursor:pointer;font-size:12.5px;color:var(--text-2)">' +
+        '<span>\u2315</span><span>' + (isRu ? 'Запросить профиль ' + esc(nTag) + ' в сети' : 'Query profile ' + esc(nTag) + ' on network') + '</span>' +
+      '</div>' : '') +
+    '</div>' +
+  '</div>';
 }

@@ -1,6 +1,6 @@
-import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js";
+import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js?v=005142";
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.141";
+const PHX_APP_VERSION = "0.5.142";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -928,7 +928,7 @@ function renderApp() {
   const sIn = document.getElementById('searchInput');
   if (sIn) {
     if (wasSearch) { sIn.focus(); sIn.setSelectionRange(rawQ.length, rawQ.length); }
-    sIn.onfocus = () => { if (!state.searchBarOpen) { state.searchBarOpen = true; renderApp(); focusS(); } };
+    const openSearchBar = () => { if (!state.searchBarOpen || state.view !== 'home') { state.searchBarOpen = true; state.view = 'home'; renderApp(); focusS(); } }; sIn.onfocus = openSearchBar; sIn.onclick = openSearchBar;
     sIn.oninput = () => { state.searchText = sIn.value; state.searchNotFound = ''; if (state.view !== 'home') state.view = 'home'; renderApp(); };
     sIn.onkeydown = (e) => { if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); execFeedSearch(); } if (e.key === 'Escape') { state.searchBarOpen = false; sIn.blur(); renderApp(); } }; if (!window.__phxSOutside) { window.__phxSOutside = true; document.addEventListener('click', (ev) => { if (state.searchBarOpen && !ev.target.closest('#searchWrap') && !ev.target.closest('#searchMultiBar')) { state.searchBarOpen = false; renderApp(); } }); }
   }
