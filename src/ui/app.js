@@ -1,5 +1,5 @@
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.133";
+const PHX_APP_VERSION = "0.5.134";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
