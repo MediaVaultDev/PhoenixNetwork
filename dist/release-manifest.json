@@ -1,0 +1,10 @@
+{
+  "app": "phoenix-network",
+  "version": "0.5.128",
+  "file": "phoenix-standalone.html",
+  "sizeBytes": 119705,
+  "sha256": "d09cb551d076d29dbed47c60c22e1a777a46ef0d695e05e0969014c8a059475d",
+  "builtAt": "2026-12-31T11:02:11.796Z",
+  "pubKeyJwk": null,
+  "sigB64": null
+}
