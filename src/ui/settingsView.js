@@ -115,7 +115,7 @@ export function renderSettingsHTML(state, id, ICONS) {
             <div style="margin:12px 0;padding-bottom:12px;border-bottom:1px solid var(--line)">${(() => {
   const ru = state.lang === "ru", on = Boolean(state.nostrBridgeEnabled);
   const tr = (Array.isArray(state.nostrActiveTriple) && state.nostrActiveTriple.length === 3) ? state.nostrActiveTriple : [];
-  const sm = state.nostrStatus || {}, oc = tr.filter(u => sm[u] === "open").length, ps = state.nostrPoolSize || 21;
+  const sm = state.nostrStatus || {}, oc = tr.filter(u => sm[u] === "open").length, ps = state.nostrPoolSize || 13;
   const fd = Array.isArray(state.nostrFeed) ? state.nostrFeed.slice(0, 6) : [];
   const swBg = on ? "linear-gradient(135deg,#FF511A 0%,#EA3800 100%)" : "rgba(255,255,255,0.08)";
   const swBd = on ? "rgba(255,107,61,0.55)" : "rgba(255,255,255,0.14)";

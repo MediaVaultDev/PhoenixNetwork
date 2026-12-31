@@ -1,6 +1,6 @@
 import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js";
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.139";
+const PHX_APP_VERSION = "0.5.140";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -815,7 +815,7 @@ function renderApp() {
             const tr = (Array.isArray(state.nostrActiveTriple) && state.nostrActiveTriple.length) ? state.nostrActiveTriple.slice(0, 3) : [];
             const sm = state.nostrStatus || {};
             const rtt = state.nostrRtt || {};
-            const ps = state.nostrPoolSize || 21;
+            const ps = state.nostrPoolSize || 13;
             const openCnt = on ? tr.filter(u => sm[u] === 'open').length : 0;
             const shortHost = (u) => String(u || '').replace(/^wss?:\/\//i, '').replace(/^relay\./i, '').replace(/\/.*$/, '');
             const listHtml = (on && tr.length)

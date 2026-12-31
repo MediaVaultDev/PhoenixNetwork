@@ -169,7 +169,7 @@ export function renderWelcomeHTML(state) {
           : "The entire Phoenix Network client codebase is open source, runs serverless without central registration, and contains zero telemetry or camera/microphone APIs."}</div>
         <div style="background:rgba(86,168,245,.07);border:1px solid rgba(86,168,245,.25);border-radius:10px;padding:12px 14px;margin-bottom:12px">
           <div style="font-size:11px;color:#56A8F5;font-weight:600;margin-bottom:4px">${isRu ? "Архитектура безопасности клиента:" : "Client Security Architecture:"}</div>
-          <div style="font-size:12.5px;color:var(--text-2);line-height:1.5">• Web Crypto ECDSA P-256 (RAM-only private keys)<br>• AES-256-GCM session PIN + Mirage Monero subaddress burn<br>• 3-of-21 cryptographic relay rotation + E2EE / WebRTC P2P</div>
+          <div style="font-size:12.5px;color:var(--text-2);line-height:1.5">• Web Crypto ECDSA P-256 (RAM-only private keys)<br>• AES-256-GCM session PIN + Mirage Monero subaddress burn<br>• 3-of-13 cryptographic relay rotation + E2EE / WebRTC P2P</div>
         </div>
         <div style="font-size:12px;color:var(--text-3)">${isRu ? "Лицензия <b>AGPL-3.0</b>. Исходный код и подписанные релизы: <a href='https://github.com/MediaVaultDev/PhoenixNetwork' target='_blank' rel='noopener noreferrer' style='color:var(--accent);text-decoration:underline'>github.com/MediaVaultDev/PhoenixNetwork</a>." : "Licensed under <b>AGPL-3.0</b>. Source code &amp; signed releases: <a href='https://github.com/MediaVaultDev/PhoenixNetwork' target='_blank' rel='noopener noreferrer' style='color:var(--accent);text-decoration:underline'>github.com/MediaVaultDev/PhoenixNetwork</a>."}</div>
       </div>
