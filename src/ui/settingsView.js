@@ -1,10 +1,10 @@
-import { deriveNostrFromWords } from "../core/crypto.js?v=200";
+import { deriveNostrFromWords } from "../core/crypto.js?v=3830";
 import { verifyReleaseBundle } from "../core/releaseVerify.js";
 import { getTransitCacheStats, clearTransitCache } from "../core/p2pMediaStore.js";
 import { normalizeAnchorUrl, buildProofArtifact, initDomainWaveState, recordCircuitAttemptFail, getCircuitRemainingMin } from "../core/anchorVerify.js?v=100";
 import { encryptWithPin, decryptWithPin } from "../core/crypto.js";
 import { escHtml } from '../core/sanitize.js';
-import { LANGS, getT } from '../core/i18n.js?v=450';
+import { LANGS, getT } from '../core/i18n.js?v=1220';
 
 export function ensureDefaults(state) {
   if (!state.lang) state.lang = 'en';

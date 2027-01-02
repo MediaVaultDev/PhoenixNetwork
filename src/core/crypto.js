@@ -1,4 +1,4 @@
-import { saveCryptoKeySlot, loadCryptoKeySlot } from "./storage.js?v=200";
+import { saveCryptoKeySlot, loadCryptoKeySlot } from "./storage.js?v=250";
 const WORDLIST = [
   "ember","phoenix","silent","orbit","velvet","shadow","cipher","flame",
   "north","harbor","granite","pulse","cedar","spark","horizon","amber",

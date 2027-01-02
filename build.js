@@ -80,16 +80,17 @@ const bundleBoot = `
 })();
 `;
 
-const logoUri = assetDataUri("assets/logo-clean.png");
+const logoUri = assetDataUri("assets/icon-192.png");
 const iconUri = assetDataUri("assets/icon-192.png");
 
 let singleHtml = htmlRaw
   .replace(/script-src\s+'self';/i, "script-src 'self' 'unsafe-inline' 'unsafe-eval';")
   .replace(/<link[^>]+href=["']src\/styles\/theme\.css[^"']*["'][^>]*>/i, () => `<style>\n${cssRaw}\n</style>`)
-  .replace(/<script[^>]+src=["']src\/ui\/app\.js[^"']*["'][^>]*><\/script>/i, () => `<script>\n${bundleBoot}\n</script>`)
-  .replace(/<script[^>]*>[\s\S]*?serviceWorker[\s\S]*?<\/script>/i, "")
+  .replace(/<script[^>]*>[\s\S]*?navigator\.serviceWorker[\s\S]*?<\/script>/i, "")
+  .replace(/<script[^>]+src=["']src\/ui\/app\.js[^"']*["'][^>]*><\/script>/i, "")
   .replace(/assets\/logo-clean\.png(\?v=[0-9]+)?/g, logoUri)
-  .replace(/assets\/apple-touch-icon\.png/g, iconUri);
+  .replace(/assets\/apple-touch-icon\.png/g, iconUri)
+  .replace("</body>", () => `<script>window.__PHX_LOGO=${JSON.stringify(logoUri)};\n${bundleBoot.replace(/"assets\/logo-clean\.png(\?v=[0-9]+)?"/g, "window.__PHX_LOGO").replace(/"assets\/icon-192\.png(\?v=[0-9]+)?"/g, "window.__PHX_LOGO").replace(/assets\/logo-clean\.png(\?v=[0-9]+)?/g, "\${window.__PHX_LOGO}")}\n</script>\n</body>`);
 
 const forbiddenPatterns = [/PHX_RELEASE_SEED/, /BEGIN PRIVATE KEY/, /seedWords\s*[:=]\s*["'][a-z]+\s+[a-z]+/i];
 for (const rx of forbiddenPatterns) {

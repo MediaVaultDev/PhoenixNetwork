@@ -1,11 +1,15 @@
-import { registerRemoteManifest, getChunk, putVerifiedChunk, getMissingChunkIndices, assembleMediaUrl } from "../core/p2pMediaStore.js?v=100";
-import { ensureSignKey } from "../core/crypto.js?v=3810";
+import { shouldUseBrokenPhone, dispatchBrokenPhonePacket, ingestBrokenPhonePacket } from "./secureTransport.js?v=100";
+import { ingestPollVote } from "../core/polls.js?v=220";
+import { playIncomingSound } from "../core/sound.js?v=101";
+import { registerRemoteManifest, getChunk, putVerifiedChunk, getMissingChunkIndices, assembleMediaUrl, deleteMediaByHash } from "../core/p2pMediaStore.js?v=100";
+import { ensureSignKey } from "../core/crypto.js?v=3830";
 import { ensureEcdhKeys, encryptE2eePayload, decryptE2eePayload } from "./e2eeCrypto.js?v=100";
 
 const NET_ID = "phoenix-alpha-test-v2";
 
 function resolveRelayUrl() {
   try {
+    if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) return "ws://127.0.0.1:8787";
     const qUrl = new URLSearchParams(location.search).get("relay");
     if (qUrl && /^wss?:\/\//i.test(qUrl)) { localStorage.setItem("phx_relay_url", qUrl); return qUrl; }
     const saved = localStorage.getItem("phx_relay_url");
@@ -123,6 +127,11 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
   };
   const sendSignedRaw = async (pkt) => {
     if (!pkt || !pkt.id) return;
+    const peerPub = pkt.toTag ? (state.peerProfiles?.[pkt.toTag]?.nostrPubHex || state.peerEcdhKeys?.[pkt.toTag]?.nostrPubHex || "") : "";
+    if (peerPub && shouldUseBrokenPhone(pkt, state)) {
+      const sentRing = await dispatchBrokenPhonePacket(pkt, peerPub, (rawPkt) => sendSignedRaw({ ...rawPkt, id: "bp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7), netId: NET_ID, fromTag: state.identity?.tag || "", toTag: pkt.toTag }));
+      if (sentRing) return;
+    }
     markSeen(pkt.id);
     await signOutboundPacket(pkt, state);
     const raw = JSON.stringify(pkt);
@@ -181,6 +190,12 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
     const myTag = normTag(state.identity?.tag || "");
     if (pkt.toTag) pkt.toTag = normTag(pkt.toTag);
     if (pkt.fromTag) pkt.fromTag = normTag(pkt.fromTag);
+    if (pkt.type === "bp_anchor" || pkt.type === "bp_shard") {
+      const senderPub = pkt.fromTag ? (state.peerProfiles?.[pkt.fromTag]?.nostrPubHex || "") : "";
+      const unwrapped = await ingestBrokenPhonePacket(pkt, senderPub);
+      if (unwrapped && unwrapped.type) { unwrapped.id = "unw_" + (pkt.ringId || Date.now()); unwrapped.netId = NET_ID; await handleIncoming(unwrapped); }
+      return;
+    }
     const isHistCleared = Boolean(Array.isArray(state.dismissedNotifPkts) && state.dismissedNotifPkts.includes(pkt.id));
     let changed = false;
     if (pkt.senderEcdhJwk && pkt.fromTag) { storePeerKey(pkt.fromTag, pkt.senderEcdhJwk); await flushPendingForPeer(pkt.fromTag); }
@@ -226,7 +241,7 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
         state.burnedAccountMap[bTag] = bTs;
         state.burnedAccounts = Array.from(new Set([...(state.burnedAccounts || Array.of()), bTag]));
       }
-      (state.posts || Array.of()).forEach(p => { if ((normTag(p.tag) === bTag || String(p.repostedBy || "").toUpperCase().includes(bTag)) && p.p2pMedia?.mediaHash) { deleteMedia(p.p2pMedia.mediaHash).catch(() => {}); } });
+      (state.posts || Array.of()).forEach(p => { if ((normTag(p.tag) === bTag || String(p.repostedBy || "").toUpperCase().includes(bTag)) && p.p2pMedia?.mediaHash) { deleteMediaByHash(p.p2pMedia.mediaHash).catch(() => {}); } });
       state.posts = (state.posts || Array.of()).filter(p => normTag(p.tag) !== bTag && !String(p.repostedBy || "").toUpperCase().includes(bTag));
       (state.posts || Array.of()).forEach(tp => {
         if (Array.isArray(tp.commentList)) {
@@ -358,7 +373,9 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
           changed = true;
         }
       }
-    } else if (pkt.type === "repost" && pkt.postId && pkt.fromTag) {
+    } else if (pkt.type === "poll_vote" && pkt.postId) {
+      if (ingestPollVote(state, pkt)) changed = true;
+} else if (pkt.type === "repost" && pkt.postId && pkt.fromTag) {
       const orig = (state.posts || Array.of()).find(p => p.id === pkt.postId);
       if (orig) {
         orig.repostedByTags = Array.isArray(orig.repostedByTags) ? orig.repostedByTags : Array.of();
@@ -662,7 +679,7 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
         const known = new Set(Array.isArray(pkt.knownIds) ? pkt.knownIds.map(String) : []);
         const candidates = (state.posts || []).filter(x => normTag(x.tag) === tTag && !x.repostOf && !x.isMirage && !known.has(String(x.id)));
         candidates.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-        const pack = candidates.slice(0, 15).map(x => ({ id: x.id, tag: x.tag, author: x.author, bg: x.bg, verified: !!x.verified, org: x.org || "", text: x.text || "", articleTitle: x.articleTitle || "", media: x.media || "", ts: x.ts || resolveItemTs(x), time: x.time || "", pinned: !!x.pinned }));
+        const pack = candidates.slice(0, 15).map(x => ({ id: x.id, tag: x.tag, author: x.author, bg: x.bg, verified: !!x.verified, org: x.org || "", text: x.text || "", articleTitle: x.articleTitle || "", media: x.media || "", ts: x.ts || Number(x.ts || Date.now()), time: x.time || "", pinned: !!x.pinned }));
         const pinId = isAuthor ? ((state.posts || []).find(x => normTag(x.tag) === myTag && !x.repostOf && x.pinned)?.id || "") : (state.peerProfiles?.[tTag]?.pinnedPostId || "");
         if (pack.length || pinId) {
           setTimeout(() => { sendSignedRaw({ id: "spres_" + reqTag + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), type: "sync_posts_res", fromTag: state.identity.tag, toTag: reqTag, targetTag: tTag, pinnedPostId: pinId, posts: pack }); }, isAuthor ? 50 : (150 + Math.floor(Math.random() * 500)));
@@ -670,7 +687,7 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
       }
     } else if (pkt.type === "sync_posts_res" && pkt.toTag === myTag && pkt.targetTag) {
       const tTag = normTag(pkt.targetTag);
-      if (tTag && tTag !== myTag && !isMutedOrStruck(tTag)) {
+      if (tTag && tTag !== myTag && !state.mutedBook?.[tTag] && !state.strikeBook?.[tTag]) {
         const exist = new Set((state.posts || []).map(x => String(x.id)));
         for (const item of (Array.isArray(pkt.posts) ? pkt.posts : [])) {
           if (!item || !item.id || normTag(item.tag) !== tTag || exist.has(String(item.id))) continue;
@@ -698,6 +715,7 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
       state.dmThreads[threadKey].push({ pktId: pkt.id, mine: false, text: pkt.text, ts: pkt.ts || Date.now(), ttlMs: Number(pkt.ttlMs || 0), time: "сейчас", e2ee: true });
       if (ex) { ex.tag = pkt.fromTag; ex.text = pkt.text; ex.time = "сейчас"; ex.unread = state.activeDmPeer !== threadKey || state.view !== "messages"; }
       else state.msgs.unshift({ id: pkt.id, from: threadKey, tag: pkt.fromTag, bg: "#EA3800", text: pkt.text, time: "сейчас", unread: true });
+      playIncomingSound(state);
       changed = true;
     } else if (pkt.type === "dm_delete" && pkt.toTag === myTag && pkt.targetPktId) {
       Object.entries(state.dmThreads || {}).forEach(([k, arr]) => {
@@ -752,10 +770,11 @@ export function initLocalRelayBridge(state, renderApp, saveLocalState) {
         state.dmThreads[threadKey].push({ pktId: fid, mine: false, text: fm.caption || "", file: fileObj, ts: entry.ts, ttlMs: entry.ttlMs, time: "сейчас", e2ee: viaRelay });
         if (ex) { ex.tag = entry.fromTag; ex.text = summary; ex.time = "сейчас"; ex.unread = state.activeDmPeer !== threadKey || state.view !== "messages"; }
         else state.msgs.unshift({ id: fid, from: threadKey, tag: entry.fromTag, bg: "#EA3800", text: summary, time: "сейчас", unread: true });
+        playIncomingSound(state);
       }
       if (typeof saveLocalState === "function") saveLocalState(state);
       renderApp();
-      if (viaRelay) sendSignedRaw({ id: "ack_" + fid + "_" + Date.now(), type: "dm_file_ack", fromTag: myTag, toTag: entry.fromTag, fileId: fid }).catch(() => {});
+      if (viaRelay) sendSignedRaw({ id: "ack_" + fid + "_" + Date.now(), type: "dm_file_ack", fromTag: normTag(state.identity?.tag || ""), toTag: entry.fromTag, fileId: fid }).catch(() => {});
     } catch (_) {}
   };
   let bgStep = 0, hiddenSince = 0, reconnTimer = null, sleepTimer = null, pingTimer = null, pongTimer = null;

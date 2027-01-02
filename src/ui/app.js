@@ -1,6 +1,7 @@
+import { renderPollComposerBarHTML, bindPollEvents, buildPollPayload, renderPostPollHTML } from "../core/polls.js?v=220";
 import { getSearchScopes, getSearchPlaceholder, renderSearchMultiBar, renderSearchPeopleCard } from "./searchDropdown.js?v=005142";
 import { initGestures } from "../core/gestures.js";
-const PHX_APP_VERSION = "0.5.142";
+const PHX_APP_VERSION = "0.5.143";
 function formatStatusAge(ts, lang) {
   const diff = Math.max(0, Date.now() - Number(ts || 0));
   const mins = Math.floor(diff / 60000);
@@ -24,11 +25,11 @@ import { formatSafeText, inspectUrl, checkDomainAgeDays } from "../core/linkGuar
 import { escHtml } from "../core/sanitize.js";
 import { renderMediaHTML, bindMediaEvents } from "./mediaView.js?v=1600";
 import { renderNotificationsHTML, bindNotificationsEvents } from './notificationsView.js?v=1490';
-import { renderMessagesHTML, bindMessagesEvents, initGlobalRtcSignaling } from './messagesView.js?v=1600';
-import { initNostrBridge } from "../net/nostrBridge.js?v=105";
-import { initLocalRelayBridge } from '../net/localRelayBridge.js?v=3000';
+import { renderMessagesHTML, bindMessagesEvents, initGlobalRtcSignaling } from './messagesView.js?v=1604';
+import { initNostrBridge } from "../net/nostrBridge.js?v=106";
+import { initLocalRelayBridge } from '../net/localRelayBridge.js?v=1660';
 import { buildQrSvg } from '../core/qr.js?v=904';
-import { LANGS, getT, getRewardT, getExtraT, getPolishT, formatPostTime, getProfExtT, getLiveLabel } from '../core/i18n.js?v=500';
+import { LANGS, getT, getRewardT, getExtraT, getPolishT, formatPostTime, getProfExtT, getLiveLabel } from '../core/i18n.js?v=1220';
 import { ICONS } from './icons.js';
 import { decryptWithPin, ensureSignKey, generateIdentity, formatRelativeDays, verifyDomainProof, mineProofOfWork, signPayload, verifyPayload, verifyProofOfWork, isVerifiedByActivity, signMirageEphemeral, purgeExpiredMirageKeys } from '../core/crypto.js?v=3830';
 import { loadLocalState, saveLocalState } from '../core/storage.js?v=250';
@@ -82,6 +83,32 @@ async function consumeAndBurnMirageSubaddress() {
   return addr;
 }
 
+function mergeLegacyArticleThreads(st) {
+  if (!st || st._articleMerged4444 || !Array.isArray(st.posts)) return;
+  const groups = new Map();
+  for (const p of st.posts) {
+    if (!p || !p.id || !p.threadRole) continue;
+    const m = String(p.id).match(/^(p\d+)_(\d+)$/);
+    if (!m) continue;
+    if (!groups.has(m[1])) groups.set(m[1], []);
+    groups.get(m[1]).push({ idx: Number(m[2]), post: p });
+  }
+  const dropIds = new Set();
+  for (const [, arr] of groups.entries()) {
+    if (arr.length < 2) continue;
+    arr.sort((a, b) => a.idx - b.idx);
+    const root = arr[0].post, tail = arr[arr.length - 1].post;
+    if (!root.articleTitle) continue;
+    root.text = arr.map(x => x.post.text || "").filter(Boolean).join("\n\n");
+    if (!root.media && tail.media) root.media = tail.media;
+    if (!root.p2pMedia && tail.p2pMedia) root.p2pMedia = tail.p2pMedia;
+    if ((!root.wallets || !Object.keys(root.wallets).length) && tail.wallets) root.wallets = tail.wallets;
+    root.threadRole = ""; root.threadPart = "";
+    for (let i = 1; i < arr.length; i++) dropIds.add(arr[i].post.id);
+  }
+  if (dropIds.size) st.posts = st.posts.filter(p => !dropIds.has(p.id));
+  st._articleMerged4444 = true;
+}
 function hasAnyWallet(w) { return Boolean(w && (w.XMR || w.DASH || w.ZEC)); }
 
 function renderPost(p, t, overrideCls = null, thCtrl = null) {
@@ -150,6 +177,7 @@ function renderPost(p, t, overrideCls = null, thCtrl = null) {
       const bodyHtml = p.articleTitle
         ? `<div class="art-box" style="margin-bottom:${isLong?'2px':'10px'}"><h3>${escHtml(p.articleTitle)}</h3><div class="post-text ${clampCls}" style="margin:0">${formatSafeText(p.text)}</div></div>`
         : `<div class="post-text ${clampCls}" style="margin-bottom:${isLong?'2px':'10px'}">${formatSafeText(p.text)}</div>`;
+      const pollHtml = renderPostPollHTML(p, state);
       const myTagM = state.identity?.tag || '';
       const hasAnyMedia = Boolean(p.media || p.p2pMedia?.mediaHash);
       const isTrustedMedia = !hasAnyMedia || Boolean(
@@ -182,7 +210,7 @@ function renderPost(p, t, overrideCls = null, thCtrl = null) {
         const qCoin = Boolean(qp.wallets?.XMR || qp.wallets?.DASH || qp.wallets?.ZEC);
         return `<div data-open-quote="${escHtml(qp.id || "")}" style="margin:8px 0 10px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);cursor:${qp.id ? "pointer" : "default"}"><div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px"><strong style="color:${qMir ? "var(--text-2)" : "var(--text)"}">${qMir ? (state.lang === "ru" ? "\u041c\u0438\u0440\u0430\u0436" : "Mirage") : escHtml(qp.author || "")}</strong><span style="font-size:10.5px;color:var(--text-3);opacity:0.75">${qMir ? "#\u2022\u2022\u2022\u2022" : escHtml(qp.tag || "")}</span>${!qMir && qp.verified ? ICONS.verified : ""}${qCoin ? `<span data-reward-quote="${p.id}" style="margin-left:auto;display:inline-flex;color:#56A8F5;cursor:pointer">${ICONS.coin}</span>` : ""}</div>${qp.articleTitle ? `<div style="font-weight:600;font-size:13px;margin-bottom:3px">${escHtml(qp.articleTitle)}</div>` : ""}<div style="font-size:13px;line-height:1.45;color:var(--text-2);white-space:pre-wrap;word-break:break-word">${formatSafeText(qp.text || "")}</div></div>`;
       })() : "";
-      return bodyHtml + (isLong ? `<span class="expand-link" data-expand-post="${p.id}">${moreLbl}</span>` : "") + imgHtml + quoteHtml;
+      return bodyHtml + (isLong ? `<span class="expand-link" data-expand-post="${p.id}">${moreLbl}</span>` : "") + pollHtml + imgHtml + quoteHtml;
     })()}
             ${state.openCmt === p.id ? `<div style="margin-top:8px;padding:2px 0 2px 12px;border-left:1px solid rgba(148,163,184,0.14)">
       ${(state.guestMode ? (p.commentList || Array.of()).slice(0, 6) : (p.commentList || Array.of())).map((c, idx) => {
@@ -614,18 +642,9 @@ function renderCenter(id, filtered, t) {
   if (state.view === 'faq') return renderFaqHTML(state);
   return `<div class="card">
     <input class="art-title" id="artTitle" value="${escHtml(state.draftTitle || '')}" placeholder="${t.titlePh}" style="display:${state.isArticle?'block':'none'}"/>
-    <textarea class="comp-area" id="postInput" placeholder="${t.sparkPh}">${escHtml(state.draftText || '')}</textarea>
+    <textarea class="comp-area" id="postInput" style="${state.composePoll ? "min-height:46px;height:46px" : ""}" placeholder="${t.sparkPh}">${escHtml(state.draftText || '')}</textarea>
     ${state.draftMediaProgress ? `<div style="margin:6px 0 8px;font-size:12px;color:var(--amber)">${state.draftMediaProgress}</div>` : ''}${(state.draftMedia || state.draftP2pMedia?.poster) ? `<div style="margin:6px 0 8px"><div style="position:relative;display:inline-block"><img src="${state.draftMedia || state.draftP2pMedia.poster}" style="max-height:140px;max-width:100%;border-radius:6px;border:1px solid var(--line);display:block"/><span id="clearDraftMedia" class="status-edit-link" style="position:absolute;top:5px;right:7px;font-size:12px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.85)">✕</span></div>${state.draftMedia ? `<div style="margin-top:6px"><label class="round-opt"><input type="checkbox" id="optSaveMedia" ${state.saveDraftToMedia?'checked':''}/><span class="ios-check">${ICONS.check}</span><span>${t.nav.media}</span></label></div>` : `<div style="margin-top:4px;font-size:11px;color:var(--text-3)">P2P • ${state.draftP2pMedia.durationSec ? state.draftP2pMedia.durationSec + "s" : "GIF"} • ${(state.draftP2pMedia.size / (1024 * 1024)).toFixed(1)} MB</div>`}</div>` : ''}
-    <div class="comp-foot" style="align-items:flex-end;padding-top:4px">
-      <div class="comp-opts" style="display:grid;grid-template-columns:repeat(2,max-content);gap:8px 18px">
-        <label class="round-opt"><input type="checkbox" id="optArt" ${state.isArticle?'checked':''}/><span class="ios-check">${ICONS.check}</span><span>${t.article}</span></label>
-        <label class="round-opt"><input type="checkbox" id="optMeta" ${state.stripMeta?'checked':''}/><span class="ios-check">${ICONS.check}</span><span>${t.stripMeta}</span></label>
-        <label class="round-opt"><input type="checkbox" id="optMirage" ${state.composeMirage?'checked':''}/><span class="ios-check">${ICONS.check}</span><span>${state.lang === "ru" ? "Мираж [PoW x11]" : "Mirage [PoW x11]"}</span></label>
-        ${(state.nostrBridgeEnabled && !state.composeMirage) ? `<label class="round-opt"><input type="checkbox" id="optNostr" ${state.composeNostr !== false ? "checked" : ""}/><span class="ios-check">${ICONS.check}</span><span>${state.lang === "ru" ? "В Nostr" : "To Nostr"}</span></label>` : ""}
-        <label class="round-opt" id="pickPostMedia" style="cursor:pointer"><span class="ios-check" style="border:none;background:transparent;box-shadow:none;color:var(--text-2);opacity:1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:1;transform:none"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span><span>${t.nav.media}</span></label>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;margin-left:auto">
-        <span class="char-meter" id="charMeter" style="display:${state.isArticle ? 'none' : 'inline'}">120</span>
+    ${renderPollComposerBarHTML(state, t, ICONS)}<span class="char-meter" id="charMeter" style="display:${state.isArticle ? 'none' : 'inline'}">120</span>
         <button class="btn-spark ${(state.draftMedia || state.draftP2pMedia) ? 'ready' : ''}" id="pubBtn" ${(state.draftMedia || state.draftP2pMedia) ? '' : 'disabled'}>${(state.draftMedia || state.draftP2pMedia) ? t.pubReady : t.pubIdle}</button>
       </div>
     </div>
@@ -932,6 +951,7 @@ function renderApp() {
     sIn.oninput = () => { state.searchText = sIn.value; state.searchNotFound = ''; if (state.view !== 'home') state.view = 'home'; renderApp(); };
     sIn.onkeydown = (e) => { if (e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13) { e.preventDefault(); execFeedSearch(); } if (e.key === 'Escape') { state.searchBarOpen = false; sIn.blur(); renderApp(); } }; if (!window.__phxSOutside) { window.__phxSOutside = true; document.addEventListener('click', (ev) => { if (state.searchBarOpen && !ev.target.closest('#searchWrap') && !ev.target.closest('#searchMultiBar')) { state.searchBarOpen = false; renderApp(); } }); }
   }
+  bindPollEvents(state, renderApp, () => { const pi2 = document.getElementById('postInput'); if (pi2) state.draftText = pi2.value; });
   document.querySelectorAll('[data-tag]').forEach(el => el.onclick = () => { state.searchText = el.dataset.tag; state.view = 'home'; renderApp(); });
   const pickImg = (elId, key) => { const el = document.getElementById(elId); if (el) el.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; const sendProf = () => { if ((key === 'avatarData' || key === 'coverData') && window.__phxRelayBridge && state.identity?.tag) { window.__phxRelayBridge.sendPacket({ id: 'prof_' + Date.now(), type: 'profile', tag: state.identity.tag, nickname: state.identity.nickname || '', avatarData: state.avatarData || '', coverData: state.coverData || '', priv: state.priv || {} }); } }; if (f.type === 'image/gif') { if (f.size > 700 * 1024) { alert(state.lang === 'ru' ? 'Макс. размер GIF — 700 КБ' : 'Max GIF size is 700 KB'); return; } const gUrl = await stripGifMetaDataUrl(f); if (gUrl) { state[key] = gUrl; sendProf(); renderApp(); return; } } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const maxSide = key === 'avatarData' ? 256 : (key === 'coverData' ? 1100 : (key === 'draftMedia' ? 1280 : 1400)); const scale = Math.min(1, maxSide / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); state[key] = c.toDataURL('image/jpeg', key === 'avatarData' ? 0.80 : (key === 'coverData' ? 0.76 : 0.82)); sendProf(); renderApp(); }; img.src = r.result; }; r.readAsDataURL(f); }; inp.click(); }; };
   pickImg('covPick', 'coverData'); pickImg('avPick', 'avatarData');
@@ -939,8 +959,8 @@ function renderApp() {
   if (pi) {
     const syncDraft = () => { state.draftText = pi.value; const at = document.getElementById('artTitle'); if (at) state.draftTitle = at.value; };
     const atIn = document.getElementById('artTitle'); if (atIn) atIn.oninput = syncDraft;
-    document.getElementById('optArt').onchange = (e) => { syncDraft(); state.isArticle = e.target.checked; renderApp(); };
-    document.getElementById('optMeta').onchange = (e) => { state.stripMeta = e.target.checked; };
+    const optArt = document.getElementById('optArt'); if (optArt) optArt.onchange = (e) => { syncDraft(); state.isArticle = e.target.checked; renderApp(); };
+    document.getElementById('optMeta').onchange = (e) => { state.stripMeta = e.target.checked; renderApp(); };
     const optNostr = document.getElementById('optNostr'); if (optNostr) optNostr.onchange = (e) => { state.composeNostr = e.target.checked; };
     const optMir = document.getElementById('optMirage'); if (optMir) optMir.onchange = (e) => { syncDraft(); state.composeMirage = e.target.checked; if (!state.composeMirage) state.composeMirageReward = false; renderApp(); };
     const optMirR = document.getElementById('optMirageReward'); if (optMirR) optMirR.onchange = (e) => { state.composeMirageReward = e.target.checked; };
@@ -971,8 +991,8 @@ function renderApp() {
     const clrM = document.getElementById('clearDraftMedia'); if (clrM) clrM.onclick = () => { state.draftMedia = null; state.draftP2pMedia = null; state.saveDraftToMedia = false; renderApp(); };
     const optSm = document.getElementById('optSaveMedia'); if (optSm) optSm.onchange = (e) => { state.saveDraftToMedia = e.target.checked; };
     pi.oninput = () => {
-      syncDraft(); const limit = state.isArticle ? 800 : 120, len = pi.value.trim().length, rem = limit - pi.value.length, m = document.getElementById('charMeter'), pub = document.getElementById('pubBtn');
-      if (state.isArticle) { if (rem < 0) { const parts = Math.ceil(pi.value.trim().length / 800); m.style.display = 'inline'; m.textContent = `1/${parts}`; m.className = 'char-meter warn'; } else if (rem <= 30) { m.style.display = 'inline'; m.textContent = rem; m.className = 'char-meter warn'; } else { m.style.display = 'none'; } }
+      syncDraft(); const limit = state.isArticle ? 4444 : 120, len = pi.value.trim().length, rem = limit - pi.value.length, m = document.getElementById('charMeter'), pub = document.getElementById('pubBtn');
+      if (state.isArticle) { if (rem < 0) { const parts = Math.ceil(pi.value.trim().length / 4444); m.style.display = 'inline'; m.textContent = `1/${parts}`; m.className = 'char-meter warn'; } else if (rem <= 30) { m.style.display = 'inline'; m.textContent = rem; m.className = 'char-meter warn'; } else { m.style.display = 'none'; } }
       else { m.style.display = 'inline'; m.textContent = rem; m.className = 'char-meter' + (rem < 0 ? ' over' : rem <= 15 ? ' warn' : ''); }
       const ok = (len > 0 || Boolean(state.draftMedia || state.draftP2pMedia)) && (state.isArticle || rem >= 0); pub.disabled = !ok; pub.classList.toggle('ready', ok); pub.textContent = ok ? t.pubReady : t.pubIdle;
     };
@@ -1003,9 +1023,9 @@ function renderApp() {
             try { sigHex = await signPayload(window.__phxSignKey, { pub: pubHex, text: full, ts: baseId, wallets: postWallets }); } catch (_) {}
           }
         }
-        const createdPosts = [];
-        if (state.isArticle && full.length > 800) {
-          const chunks = []; for (let i = 0; i < full.length; i += 800) chunks.push(full.slice(i, i + 800).trim());
+        const pollPayload = await buildPollPayload(state, baseId); if (state.composePoll && !pollPayload) { alert(state.lang === 'ru' ? 'Заполните минимум 2 варианта ответа для опроса' : 'Fill at least 2 poll options'); return; } const createdPosts = [];
+        if (state.isArticle && full.length > 4444) {
+          const chunks = []; for (let i = 0; i < full.length; i += 4444) chunks.push(full.slice(i, i + 4444).trim());
           for (let i = chunks.length - 1; i >= 0; i--) {
             const role = i === 0 ? 'start' : (i === chunks.length - 1 ? 'end' : 'mid');
             const isLast = i === chunks.length - 1;
@@ -1024,7 +1044,7 @@ function renderApp() {
             createdPosts.unshift(item);
           }
         } else {
-          const item = { id: 'p' + baseId, createdAt: baseId, pubkeyHex: pubHex, isMirage: isMir, author: isMir ? 'Мираж' : id.nickname, tag: isMir ? '#••••' : id.tag, bg: '#EA3800', verified: !isMir && getTenureStats(state).verified, org: '', time: 'now', text: full, articleTitle: title, media: mediaData, p2pMedia: p2pData, likes: 0, reposts: 0, comments: 0, views: 1, liked: false, reposted: false, bm: false, pow, sigHex, signPubJwk: isMir ? null : id.signPubJwk, wallets: postWallets };
+          const item = { id: 'p' + baseId, poll: pollPayload, createdAt: baseId, pubkeyHex: pubHex, isMirage: isMir, author: isMir ? 'Мираж' : id.nickname, tag: isMir ? '#••••' : id.tag, bg: '#EA3800', verified: !isMir && getTenureStats(state).verified, org: '', time: 'now', text: full, articleTitle: title, media: mediaData, p2pMedia: p2pData, likes: 0, reposts: 0, comments: 0, views: 1, liked: false, reposted: false, bm: false, pow, sigHex, signPubJwk: isMir ? null : id.signPubJwk, wallets: postWallets };
           state.posts.unshift(item); createdPosts.push(item);
         }
         if (window.__phxRelayBridge) {
@@ -1039,7 +1059,7 @@ function renderApp() {
           const nostrBody = (title ? title + '\n\n' : '') + full;
           window.__phxNostrBridge.publishNote(nostrBody).catch(() => {});
         }
-        state.draftText = ''; state.draftTitle = '';
+        state.draftText = ''; state.draftTitle = ''; state.composePoll = false; state.draftPoll = null;
       } finally {
         if (btn) btn.disabled = false;
         renderApp();
@@ -1568,6 +1588,45 @@ const splitTail2 = (v) => { const s = String(v || ""), k2 = s.lastIndexOf("_"), 
     };
     modal.classList.add("open");
   });
+  document.querySelectorAll("[data-ext-url]").forEach(el => el.onclick = async (e) => {
+    e.stopPropagation();
+    const rawHref = el.getAttribute("data-ext-url") || "";
+    const info = inspectUrl(rawHref);
+    if (!info) return;
+    const isRu = state.lang === "ru";
+    const modal = document.getElementById("rewModal"), box = modal?.querySelector(".modal");
+    if (!modal || !box) { window.open(info.href, "_blank", "noopener,noreferrer"); return; }
+    box.style.maxWidth = "420px";
+    const warnStyle = info.warn
+      ? "font-size:11.5px;color:var(--heart);background:rgba(234,56,0,0.08);border:1px solid rgba(234,56,0,0.28);border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.45"
+      : "font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.45";
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong style="font-size:14px">LinkGuard • ${escHtml(info.host)}</strong>
+      <span id="closeRew" class="status-edit-link" style="font-size:14px;color:var(--text-3)">&#10005;</span>
+    </div>
+    <input class="modal-input-clean" id="lgUrlIn" readonly value="${escHtml(info.href)}" style="margin:0 0 8px;height:32px;font-size:11.5px;font-family:monospace"/>
+    <div id="lgAgeNote" style="font-size:11px;color:var(--text-3);margin-bottom:8px">${isRu ? "Проверка домена..." : "Checking domain..."}</div>
+    <div style="${warnStyle}">${info.warn
+      ? (isRu ? "Внимание: обнаружен небезопасный протокол HTTP, подмена символов в домене или исполняемый файл." : "Warning: insecure HTTP, homograph characters, or executable file detected.")
+      : (isRu ? "Вы покидаете периметр Phoenix Network. Внешний сайт сможет увидеть ваш IP-адрес и User-Agent." : "You are leaving Phoenix Network. The external site will see your IP address and User-Agent.")}</div>
+    <div style="display:flex;justify-content:flex-end;align-items:center;gap:16px;padding-top:6px">
+      <span id="lgGoBtn" class="status-edit-link" style="font-size:12.5px;font-weight:600;color:${info.warn ? "var(--heart)" : "var(--amber)"}">${isRu ? "Открыть" : "Open"}</span>
+    </div>`;
+    modal.classList.add("open");
+    const closeLg = () => { box.style.maxWidth = ""; modal.classList.remove("open"); };
+    document.getElementById("closeRew").onclick = closeLg;
+    const urlIn = document.getElementById("lgUrlIn");
+    if (urlIn) urlIn.onclick = () => urlIn.select();
+    const cpBtn = document.getElementById("lgCopyBtn");
+    if (cpBtn) cpBtn.onclick = () => { navigator.clipboard?.writeText(info.href); cpBtn.textContent = "\u2713"; setTimeout(() => { if (cpBtn) cpBtn.textContent = isRu ? "Копировать" : "Copy"; }, 900); };
+    document.getElementById("lgGoBtn").onclick = () => { closeLg(); window.open(info.href, "_blank", "noopener,noreferrer"); };
+    checkDomainAgeDays(info.host).then(days => {
+      const elAge = document.getElementById("lgAgeNote");
+      if (!elAge) return;
+      if (typeof days === "number") elAge.textContent = isRu ? `Возраст домена: ${days} дн.` : `Domain age: ${days} days`;
+      else elAge.textContent = isRu ? "Синтаксис URL проверен" : "URL syntax verified";
+    });
+  });
   const invBtn = document.getElementById("shareMyProfileBtn");
   if (invBtn) invBtn.onclick = () => {
     const modal = document.getElementById("rewModal"), box = modal?.querySelector(".modal");
@@ -1602,6 +1661,7 @@ const splitTail2 = (v) => { const s = String(v || ""), k2 = s.lastIndexOf("_"), 
   try {
   const saved = await loadLocalState();
   if (saved) Object.assign(state, saved);
+  mergeLegacyArticleThreads(state);
   if (state.identity && state.lastSignedAt && (Date.now() - Number(state.lastSignedAt)) >= 90 * 86400000) {
     state.identity = null; state.onboarded = false; state.showWelcome = true;
     localStorage.clear(); sessionStorage.clear();
@@ -1708,7 +1768,7 @@ if (!window.__phxTenureTimer) {
     if (document.visibilityState === 'visible' && !state.isGuest && state.identity) {
       state.tenure = state.tenure || { activeMs: 0 };
       state.tenure.activeMs = (Number(state.tenure.activeMs) || 0) + 60000;
-      if (typeof saveState === 'function') saveState();
+      if (typeof saveLocalState === 'function') saveLocalState(state);
     }
   }, 60000);
 }

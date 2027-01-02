@@ -1,4 +1,5 @@
-import { signNostrEvent } from "../core/crypto.js?v=200";
+import { sendNostrGiftWrap, receiveNostrGiftWrap } from "./secureTransport.js?v=100";
+import { signNostrEvent } from "../core/crypto.js?v=3830";
 export const NOSTR_POOL = ["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://relay.snort.social","wss://relay.nostr.band","wss://purplepag.es","wss://nostr-pub.wellorder.net","wss://nostr.mom","wss://nostr.oxtr.dev","wss://relay.mostr.pub","wss://nostrati.com","wss://eden.nostr.land","wss://relay.orangepill.dev"];
 export function initNostrBridge(state, onUpd) {
   try { if (!window.__phxNostrPrivHex) window.__phxNostrPrivHex = sessionStorage.getItem('phx_npriv') || ''; } catch (_) {}
@@ -37,13 +38,23 @@ export function initNostrBridge(state, onUpd) {
           if (!state.nostrBridgeEnabled || socks.size >= 3 || socks.has(url)) { try { ws.close(); } catch (_) {} return; }
           const rtt = Math.max(1, Math.round(performance.now() - t0));
           socks.set(url, ws); rttMap.set(url, rtt);
-          ws.send(JSON.stringify(["REQ", "phx_" + Math.random().toString(36).slice(2, 7), { kinds: Array.of(1), limit: 12 }]));
+          ws.send(JSON.stringify(["REQ", "phx_" + Math.random().toString(36).slice(2, 7), { kinds: Array.of(1, 1059), limit: 16 }]));
           syncState();
         };
         ws.onmessage = (e) => {
           try {
             const m = JSON.parse(e.data);
             if (Array.isArray(m) && m[0] === "EVENT" && m[2]?.id && !seen.has(m[2].id)) {
+              if (m[2].kind === 1059) {
+                seen.add(m[2].id);
+                receiveNostrGiftWrap(m[2]).then(res => {
+                  if (res?.rumor?.content) {
+                    state.nostrFeed.unshift({ id: res.rumor.id || m[2].id, pubkey: res.sealPubkey, created_at: res.rumor.created_at, content: "[NIP-59] " + res.rumor.content, relay: url, encrypted: true });
+                    if (onUpd) onUpd();
+                  }
+                });
+                return;
+              }
               const txt = String(m[2].content || "").trim();
               if (!txt || (txt.length > 60 && !/\s/.test(txt))) return;
               seen.add(m[2].id);
@@ -92,6 +103,7 @@ export function initNostrBridge(state, onUpd) {
   };
   if (typeof window !== "undefined") window.addEventListener("online", () => { if (state.nostrBridgeEnabled) connectTriple(); });
   if (state.nostrBridgeEnabled) connectTriple();
-  window.__phxNostrBridge = { connectTriple, closeAll, publishNote, publishProfile };
+  const sendDirectGift = async (peerPubHex, txt) => sendNostrGiftWrap(peerPubHex, txt, async (ev) => { let sent = 0; for (const [, w] of socks) if (w.readyState === WebSocket.OPEN) { w.send(JSON.stringify(["EVENT", ev])); sent++; } return { ev, sent }; });
+  window.__phxNostrBridge = { connectTriple, closeAll, publishNote, publishProfile, sendDirectGift };
   return window.__phxNostrBridge;
 }

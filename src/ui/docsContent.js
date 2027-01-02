@@ -44,6 +44,10 @@ export const DOCS_RU = {
     [
       "2.10. Личные Закладки вместо вечных серверов",
       "Ретрансляторы держат общий эфир только в скользящем окне 7–30 дней и не превращаются в вечные базы чужих архивов. Всё, что вы хотите сберечь надолго, фиксируется локально на вашем устройстве в личных Закладках (IndexedDB) и при необходимости выгружается в зашифрованный снимок .phx."
+    ],
+    [
+      "2.11. Трёхуровневая защита ЛС и метаданных (NIP-44 v2 + NIP-59 + BlindRing v1.0)",
+      "Помимо сквозного шифрования содержимого (NIP-44 v2 с выравниванием размера бакетов) и герметичной обёртки метаданных отправителя (NIP-59 Gift Wrap), Phoenix Network использует открытый транспортный протокол BlindRing v1.0 (принцип криптографического «Испорченного телефона»). Приватный конверт расщепляется над полем Галуа GF(2^8) на 10 независимых осколков (порог сборки 6 из 10) и сопровождается 10 неотличимыми фантомными вспышками. Промежуточные ретрансляторы и активные узлы вслепую накладывают потоковые маски искажения на каждом прыжке, не зная ни отправителя, ни получателя. Запросы на установку прямого P2P-соединения (p2p_signal) также проходят через слепое кольцо BlindRing, скрывая сам факт связи."
     ]
   ],
   "legal": [
@@ -115,6 +119,10 @@ export const DOCS_EN = {
     [
       "2.10. Personal Bookmarks Instead of Permanent Servers",
       "Relays hold the public stream only in a rolling 7–30 day window and never become permanent archives of user history. Everything you want to keep long-term is stored locally on your device in personal Bookmarks (IndexedDB) and can be exported in your encrypted .phx backup."
+    ],
+    [
+      "2.11. Three-Layer DM & Metadata Protection (NIP-44 v2 + NIP-59 + BlindRing v1.0)",
+      "Alongside end-to-end payload encryption (NIP-44 v2 with bucket padding) and sender metadata sealing (NIP-59 Gift Wrap), Phoenix Network integrates the open BlindRing v1.0 transport protocol (cryptographic Broken Phone routing). Private envelopes are split over GF(2^8) into 10 shards (6-of-10 reconstruction threshold) alongside 10 indistinguishable decoy chaff flares. Intermediate relays and online nodes blindly apply XOR stream masks at every hop without knowing sender, recipient, or contents. Direct P2P session handshakes (p2p_signal) traverse the blind ring before switching to direct encrypted WebRTC."
     ]
   ],
   "legal": [

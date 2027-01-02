@@ -1,5 +1,5 @@
 import { padBytes, unpadBytes } from "../core/trafficPad.js";
-import { saveCryptoKeySlot, loadCryptoKeySlot } from "../core/storage.js?v=200";
+import { saveCryptoKeySlot, loadCryptoKeySlot } from "../core/storage.js?v=250";
 function b64Enc(bytes) {
   let bin = "";
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);

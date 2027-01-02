@@ -1,4 +1,4 @@
-import { generateIdentity, derivePubkeyFromWords, deriveFullIdentityFromWords } from "../core/crypto.js?v=3830";
+import { generateIdentity, deriveFullIdentityFromWords } from "../core/crypto.js?v=3830";
 import { escHtml } from "../core/sanitize.js";
 import { formatSafeText } from "../core/linkGuard.js?v=2500";
 import { formatPostTime } from "../core/i18n.js?v=1220";

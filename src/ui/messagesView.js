@@ -1,3 +1,4 @@
+import { playRetroChime, playIncomingSound } from "../core/sound.js?v=101";
 import { isPeerConnected, isPeerConnecting, createP2POffer, acceptP2PCode, sendP2PPacket, closePeer } from "../core/p2pRtc.js?v=120";
 import { escHtml } from "../core/sanitize.js";
 import { getT, formatPostTime } from '../core/i18n.js?v=1220';
@@ -118,9 +119,14 @@ export function renderMessagesHTML(state, id) {
     </div>`;
   }
 
-  return `<div class="card" style="padding:12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
-    <div style="font-size:12px;color:var(--text-2)">${d.e2ee}</div>
-    <span id="dmNewBtn" class="status-edit-link" style="font-size:12px;font-weight:600;color:var(--text-3)">${state.lang === "ru" ? "Написать" : "Write"}</span>
+  return `<div class="card" style="padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+    <span id="dmNewBtn" class="status-edit-link" style="margin-left:0 !important;margin-right:auto;font-size:12.5px;font-weight:600;color:var(--text-2)">${state.lang === "ru" ? "Написать" : "Write"}</span>
+    <div id="dmSoundToggle" role="switch" aria-checked="${state.dmSound !== false}" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:9px">
+      <span style="font-size:12px;font-weight:500;color:${state.dmSound !== false ? "var(--text-2)" : "var(--text-3)"};transition:color .2s ease">${state.lang === "ru" ? "Звук" : "Sound"}</span>
+      <div style="width:36px;height:20px;border-radius:999px;padding:2px;box-sizing:border-box;background:${state.dmSound !== false ? "linear-gradient(135deg, #FF511A 0%, #EA3800 100%)" : "rgba(255,255,255,0.08)"};border:1px solid ${state.dmSound !== false ? "rgba(255,107,61,0.55)" : "rgba(255,255,255,0.14)"};box-shadow:${state.dmSound !== false ? "0 0 12px rgba(234,56,0,0.34)" : "inset 0 1px 2px rgba(0,0,0,0.35)"};position:relative;transition:all .22s cubic-bezier(.22,1,.36,1)">
+        <div style="width:14px;height:14px;border-radius:50%;background:${state.dmSound !== false ? "#FFFFFF" : "rgba(255,255,255,0.68)"};box-shadow:0 1px 3px rgba(0,0,0,0.45);position:absolute;top:2px;left:${state.dmSound !== false ? "18px" : "2px"};transition:all .22s cubic-bezier(.22,1,.36,1)"></div>
+      </div>
+    </div>
   </div>` + state.msgs.map(m => `<div class="card msg-card dm-msg-row ${m.unread?'unread':''}" data-open-dm="${m.id}">
     <div style="display:flex;align-items:center;justify-content:space-between">
       <div style="display:flex;align-items:center;gap:8px"><strong class="dm-peer-tone">${escHtml(m.from)}</strong>${(() => {
@@ -172,6 +178,7 @@ function makeP2pHandlers(state, pT, peerLabel, renderApp) {
       state.dmThreads[key].push({ pktId: m.id, mine: false, text: m.text || '', file: m.file || null, ts: m.ts || Date.now(), ttlMs: Number(m.ttlMs || 0), time: 'now' });
       state.msgs = (state.msgs || Array.of()).filter(x => !(x.tag === pT || (x.from || '').includes(pT)));
       state.msgs.unshift({ id: Date.now(), from: key, tag: pT, text: m.text || (m.file ? m.file.name : ''), time: 'now', unread: state.activeDmPeer !== key || state.view !== 'messages' });
+      playIncomingSound(state);
       renderApp();
     }
   };
@@ -211,6 +218,8 @@ export function initGlobalRtcSignaling(state, renderApp) {
 }
 
 export function bindMessagesEvents(state, id, renderApp, openEditModal) {
+  const sndEl = document.getElementById("dmSoundToggle");
+  if (sndEl) sndEl.onclick = () => { state.dmSound = state.dmSound === false ? true : false; if (state.dmSound !== false) playRetroChime(); renderApp(); };
   initGlobalRtcSignaling(state, renderApp);
   const d = getDmT(state.lang);
 
